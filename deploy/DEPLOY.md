@@ -64,7 +64,24 @@ certbot --nginx -d authortools.hyrumjones.com
 
 Then open <https://authortools.hyrumjones.com>.
 
-## Updating
+## Automatic updates
+
+Run once, as root. After that, merging to `main` on GitHub goes live within
+about 2 minutes:
+
+```sh
+sh /opt/authortools/app/deploy/update.sh
+sh /opt/authortools/app/deploy/setup-autodeploy.sh
+```
+
+The server only reads from GitHub; nothing on GitHub can reach the server.
+It waits while a book is converting. Finished downloads still waiting on the
+site are cleared by a restart.
+
+- Log: `journalctl -u authortools-autodeploy --no-pager -n 30`
+- Turn off: `systemctl disable --now authortools-autodeploy.timer`
+
+## Updating by hand
 
 ```sh
 sh /opt/authortools/app/deploy/update.sh

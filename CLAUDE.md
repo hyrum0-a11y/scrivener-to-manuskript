@@ -58,8 +58,9 @@ rejected; stick with the web tools.
   leftover starter text (`[Your Name]`, lorem ipsum, the example Reading Order lines).
 
 ## Rules
-- Commit and push straight to `main`. No PRs, and never force-push.
-- Pull main before starting and again before pushing.
+- Every change: new branch → code + tests → pull request. Rum reviews and merges; merging deploys it. Never push to
+  `main` directly, never force-push. Branch from the latest `main`.
+- Never hand-edit files on the server: the auto-deploy stops until they're put back.
 - Run tests before pushing: `python -m pytest -q tests` (in a venv with pytest + `webapp/requirements.txt`), plus the
   EPUB smoke test: `python3 obsidian_to_epub.py vault-template --check && python3 obsidian_to_epub.py vault-template
   --output-dir build`. If epubcheck is installed, validate the output with it too. CI
@@ -80,7 +81,13 @@ pip install -r webapp/requirements.txt   # in a venv; also needs pandoc
 flask --app 'webapp.app:create_app()' run
 ```
 
-## Deploy (on the Linode, as root)
+## Deploy
+Merging to `main` goes live within about 2 minutes (once `deploy/setup-autodeploy.sh` has been run on the server).
+`authortools-autodeploy.timer` checks GitHub, waits while a book is converting, installs requirements, restarts the
+service and checks `/healthz`. To undo a change, revert its PR. Log: `journalctl -u authortools-autodeploy -n 30`.
+Changes to `deploy/` files themselves only take effect when Rum reinstalls them on the server.
+
+By hand, as root on the Linode:
 `ssh root@74.207.227.123 sh /opt/authortools/app/deploy/update.sh` pulls main, installs requirements and restarts
 the `authortools` service. Check it with `curl -s http://127.0.0.1:8300/healthz` and `journalctl -u authortools`.
 Full setup is in `deploy/DEPLOY.md`. The server's Caddy also serves links, research and homeschool-tracker; leave

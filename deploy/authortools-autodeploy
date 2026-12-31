@@ -1,0 +1,36 @@
+#!/bin/sh
+# Deploy Author Tools when GitHub main has a new commit. Run as root by
+# authortools-autodeploy.timer; installed by deploy/setup-autodeploy.sh.
+set -eu
+APP=${APP:-/opt/authortools/app}
+PIP=${PIP:-/opt/authortools/venv/bin/pip}
+URL=${URL:-http://127.0.0.1:8300}
+as_app() { sudo -u authortools "$@"; }
+
+as_app git -C "$APP" fetch -q origin main
+old=$(as_app git -C "$APP" rev-parse HEAD)
+new=$(as_app git -C "$APP" rev-parse origin/main)
+[ "$old" = "$new" ] && exit 0
+
+# A restart cancels conversions, so wait for a quiet moment (the timer tries
+# again in 2 minutes). If the site doesn't answer, deploy: it may be the fix.
+queue=$(curl -fs -m 10 "$URL/queue" || true)
+if [ -n "$queue" ] && ! printf '%s' "$queue" | python3 -c '
+import json, sys
+q = json.load(sys.stdin)
+sys.exit(1 if q["running"] or q["waiting"] else 0)'; then
+  echo "A book is converting; will deploy once it's done."
+  exit 0
+fi
+
+echo "Deploying $(as_app git -C "$APP" log -1 --format='%h %s' "$new")"
+# Requirements first: if this fails, the old version stays live and it retries.
+# (One shell for both: this user can't open a pipe that root made.)
+as_app sh -c 'reqs=$(git -C "$1" show "$2:webapp/requirements.txt") &&
+  printf "%s\n" "$reqs" | "$3" install -q -r /dev/stdin' sh "$APP" "$new" "$PIP"
+as_app git -C "$APP" merge -q --ff-only "$new"
+systemctl restart authortools
+sleep 5
+code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$URL/healthz" || true)
+echo "Health check: HTTP $code"
+[ "$code" = 200 ]
