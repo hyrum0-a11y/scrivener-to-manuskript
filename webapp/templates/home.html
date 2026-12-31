@@ -5,6 +5,16 @@
   <p class="lead">Free tools that turn your Obsidian vault into finished books.</p>
 </section>
 
+<p class="card" id="resume" hidden><span>Your last conversion is still here.
+  <a id="resume-link" href="{{ url_for('home') }}">Go back to it</a></span></p>
+
+<section class="card install" id="install" hidden>
+  <div><strong>Install Author Tools</strong><br>
+    <span class="muted small">Open it from your home screen like any other app.</span>
+    <span class="muted small" id="install-ios" hidden>In Safari, tap Share, then <em>Add to Home Screen</em>.</span></div>
+  <button type="button" id="install-button" hidden>Install</button>
+</section>
+
 <ol class="steps">
   <li><strong>Pick your vault</strong><span>Choose your book's Obsidian folder. No zipping needed.</span></li>
   <li><strong>We check and convert</strong><span>Broken links and missing notes are flagged before anything is built.</span></li>

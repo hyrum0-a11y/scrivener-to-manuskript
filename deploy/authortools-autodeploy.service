@@ -1,0 +1,10 @@
+[Unit]
+Description=Deploy Author Tools if GitHub main has changed
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=HOME=/root
+ExecStart=/usr/local/sbin/authortools-autodeploy
+TimeoutStartSec=15min

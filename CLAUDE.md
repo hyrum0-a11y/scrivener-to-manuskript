@@ -31,6 +31,11 @@ rejected; stick with the web tools.
 - `webapp/`: Flask app: home page, `/convert` (epub, pdf, docx), `/import/epub` and `/import/scrivener`, job queue,
   `/starter-vault.zip`, header status badge (`status.js` polls `/queue`) and `/status` (24-hour chart; `jobs.py` keeps
   that history in memory, no titles, lost on restart). Import jobs use the format name `vault`; see `runner.py`.
+- The site is an installable app (PWA), like ChemE-Calc: `static/manifest.webmanifest`, `static/sw.js` (served from
+  `/sw.js`; stores only the look and the `/offline` page, never books, job pages or downloads), `static/app.js`
+  (Install button, link back to the last conversion via localStorage), header tabs in `base.html`. Network first, so
+  deploys show at once; bump `VERSION` in `sw.js` only when its `SHELL` list changes. The CSP is `default-src 'self'`:
+  no inline scripts or styles. Conversions run on the server, so the app needs a connection.
 - `vault-template/`: the starter vault, written for non-technical writers. It must always compile; CI builds it.
 - `deploy/`: server setup (`DEPLOY.md`), systemd unit, nginx/Caddy config, `update.sh`.
 - `convert.py`, `epub_to_obsidian.py`, `make_obsidian_vault.py`: older one-off tools, superseded by the importers.
@@ -53,8 +58,9 @@ rejected; stick with the web tools.
   leftover starter text (`[Your Name]`, lorem ipsum, the example Reading Order lines).
 
 ## Rules
-- Commit and push straight to `main`. No PRs, and never force-push.
-- Pull main before starting and again before pushing.
+- Every change: new branch → code + tests → pull request. Rum reviews and merges; merging deploys it. Never push to
+  `main` directly, never force-push. Branch from the latest `main`.
+- Never hand-edit files on the server: the auto-deploy stops until they're put back.
 - Run tests before pushing: `python -m pytest -q tests` (in a venv with pytest + `webapp/requirements.txt`), plus the
   EPUB smoke test: `python3 obsidian_to_epub.py vault-template --check && python3 obsidian_to_epub.py vault-template
   --output-dir build`. If epubcheck is installed, validate the output with it too. CI
@@ -75,7 +81,13 @@ pip install -r webapp/requirements.txt   # in a venv; also needs pandoc
 flask --app 'webapp.app:create_app()' run
 ```
 
-## Deploy (on the Linode, as root)
+## Deploy
+Merging to `main` goes live within about 2 minutes (once `deploy/setup-autodeploy.sh` has been run on the server).
+`authortools-autodeploy.timer` checks GitHub, waits while a book is converting, installs requirements, restarts the
+service and checks `/healthz`. To undo a change, revert its PR. Log: `journalctl -u authortools-autodeploy -n 30`.
+Changes to `deploy/` files themselves only take effect when Rum reinstalls them on the server.
+
+By hand, as root on the Linode:
 `ssh root@74.207.227.123 sh /opt/authortools/app/deploy/update.sh` pulls main, installs requirements and restarts
 the `authortools` service. Check it with `curl -s http://127.0.0.1:8300/healthz` and `journalctl -u authortools`.
 Full setup is in `deploy/DEPLOY.md`. The server's Caddy also serves links, research and homeschool-tracker; leave

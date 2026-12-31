@@ -126,3 +126,13 @@ ul.plain { list-style: none; padding: 0; margin: 0 0 .8em; }
 table.data { border-collapse: collapse; width: 100%; font-size: .92rem; margin: .4em 0; }
 table.data th, table.data td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 table.data th { color: var(--muted); font-weight: 600; }
+
+/* Installed app: tabs, install card, notches */
+header.site { padding-top: calc(20px + env(safe-area-inset-top)); }
+footer.site { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+nav.tabs { flex-basis: 100%; display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--line); }
+nav.tabs a { padding: 10px 12px; color: var(--muted); text-decoration: none; white-space: nowrap;
+             border-bottom: 3px solid transparent; }
+nav.tabs a:hover { color: var(--accent); }
+nav.tabs a[aria-current] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.install { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }

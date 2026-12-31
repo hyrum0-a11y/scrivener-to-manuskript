@@ -25,6 +25,7 @@ from webapp.safezip import UploadError, save_files
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 VAULT_TEMPLATE = REPO_ROOT / "vault-template"
+STATIC = Path(__file__).resolve().parent / "static"
 MAX_FOLDER_FILES = 5000
 
 
@@ -248,7 +249,26 @@ def create_app(data_dir=None, limits: Limits | None = None, workers=None) -> Fla
 
     @app.context_processor
     def site_status():
-        return {"site_status": jobs.snapshot()}
+        tabs = [("Home", url_for("home")), ("Convert", url_for("convert_form")),
+                ("Scrivener", url_for("import_form", source="scrivener")),
+                ("EPUB", url_for("import_form", source="epub"))]
+        return {"site_status": jobs.snapshot(), "tabs": tabs}
+
+    # The installable app (PWA). The service worker must be served from the root
+    # so it can cover every page.
+    @app.get("/manifest.webmanifest")
+    def web_manifest():
+        return send_file(STATIC / "manifest.webmanifest", mimetype="application/manifest+json")
+
+    @app.get("/sw.js")
+    def service_worker():
+        resp = send_file(STATIC / "sw.js", mimetype="text/javascript")
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+    @app.get("/offline")
+    def offline():
+        return render_template("offline.html")
 
     @app.get("/queue")
     def queue_counts():
