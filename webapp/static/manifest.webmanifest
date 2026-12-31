@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "Author Tools",
+  "short_name": "Author Tools",
+  "description": "Turn your Obsidian book into an EPUB, PDF or Word file, and bring in Scrivener projects and EPUBs",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#faf8f5",
+  "theme_color": "#6a4c93",
+  "icons": [
+    { "src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Convert your book", "url": "/convert" },
+    { "name": "Scrivener to Obsidian", "url": "/import/scrivener" },
+    { "name": "EPUB to Obsidian", "url": "/import/epub" }
+  ]
+}

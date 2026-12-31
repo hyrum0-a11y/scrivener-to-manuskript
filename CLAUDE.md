@@ -31,6 +31,11 @@ rejected; stick with the web tools.
 - `webapp/`: Flask app: home page, `/convert` (epub, pdf, docx), `/import/epub` and `/import/scrivener`, job queue,
   `/starter-vault.zip`, header status badge (`status.js` polls `/queue`) and `/status` (24-hour chart; `jobs.py` keeps
   that history in memory, no titles, lost on restart). Import jobs use the format name `vault`; see `runner.py`.
+- The site is an installable app (PWA), like ChemE-Calc: `static/manifest.webmanifest`, `static/sw.js` (served from
+  `/sw.js`; stores only the look and the `/offline` page, never books, job pages or downloads), `static/app.js`
+  (Install button, link back to the last conversion via localStorage), header tabs in `base.html`. Network first, so
+  deploys show at once; bump `VERSION` in `sw.js` only when its `SHELL` list changes. The CSP is `default-src 'self'`:
+  no inline scripts or styles. Conversions run on the server, so the app needs a connection.
 - `vault-template/`: the starter vault, written for non-technical writers. It must always compile; CI builds it.
 - `deploy/`: server setup (`DEPLOY.md`), systemd unit, nginx/Caddy config, `update.sh`.
 - `convert.py`, `epub_to_obsidian.py`, `make_obsidian_vault.py`: older one-off tools, superseded by the importers.

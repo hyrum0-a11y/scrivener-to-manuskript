@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Offline · Author Tools{% endblock %}
+{% block badge %}{% endblock %}
+{% block main %}
+<h1>You're offline</h1>
+<p>Books are converted on the server, so Author Tools needs a connection. This page reloads by itself when you're back.</p>
+<p>If a conversion was already running, it carries on without you.</p>
+<p><button type="button" id="retry">Try again</button></p>
+{% endblock %}

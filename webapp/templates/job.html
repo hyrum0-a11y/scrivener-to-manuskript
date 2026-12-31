@@ -5,6 +5,7 @@
 {% block title %}Your book · Author Tools{% endblock %}
 {% block head %}{% if st.state in ('queued', 'running') %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
 {% block main %}
+<div id="job" hidden></div>
 <p class="back"><a href="{{ again }}">← {{ 'Import another' if tool else 'Convert another' }}</a></p>
 
 {% if st.state == 'queued' %}

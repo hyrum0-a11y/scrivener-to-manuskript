@@ -23,6 +23,14 @@
   }
 
   folder.addEventListener("change", () => {
+    // Some phone browsers can't pick a folder and hand over loose files instead,
+    // without the folder paths the converter needs. Point to the .zip box.
+    if (folder.files.length && !folder.files[0].webkitRelativePath) {
+      folder.value = "";
+      summary.textContent = "This browser can't send a whole folder. Zip it in your files app, then pick the .zip below.";
+      zip.closest("details").open = true;
+      return;
+    }
     const files = picked();
     const mb = files.reduce((n, f) => n + f.size, 0) / 1024 / 1024;
     const name = files.length ? files[0].webkitRelativePath.split("/")[0] : "";
