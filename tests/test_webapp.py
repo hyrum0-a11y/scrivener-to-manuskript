@@ -9,6 +9,7 @@ import shutil
 import stat
 import time
 import zipfile
+from urllib.parse import quote
 from pathlib import Path
 
 import pytest
@@ -440,3 +441,83 @@ def test_title_line_only_skipped_when_it_says_reading_order(tmp_path):
     assert [p.title for p in parse_reading_order(path)[1]] == ["Part One"]
     path.write_text("# Part One\n## Chapter 1\n- [[a]]\n")      # no title line at all
     assert [p.title for p in parse_reading_order(path)[1]] == ["Part One"]
+
+
+# --- resumable uploads (the page's script sends files in pieces) --------------
+
+def send_pieces(client, upload_id, path, data, piece=1000):
+    for start in range(0, max(len(data), 1), piece):
+        resp = client.post(f"/uploads/{upload_id}", data=data[start:start + piece],
+                           headers={"X-Offset": str(start), "X-File-Path": quote(path)})
+        assert resp.status_code == 200, resp.get_json()
+    return resp.get_json()["have"]
+
+
+def send_folder(client, d: Path, prefix: str = "My Book") -> str:
+    upload_id = client.post("/uploads").get_json()["id"]
+    for f in d.rglob("*"):
+        if f.is_file():
+            send_pieces(client, upload_id, f"{prefix}/{f.relative_to(d).as_posix()}", f.read_bytes())
+    return upload_id
+
+
+@needs_pandoc
+def test_resumable_folder_upload_converts_and_a_repeated_post_reuses_the_job(client):
+    upload_id = send_folder(client, TEMPLATE)
+    form = {"formats": ["epub"], "upload_id": upload_id, "upload_kind": "folder"}
+    resp = client.post("/convert", data=form)
+    assert resp.status_code == 303
+    again = client.post("/convert", data=form)  # the first answer got lost on a bad connection
+    assert again.headers["Location"] == resp.headers["Location"]
+    assert "Download EPUB" in wait_for(client, resp.headers["Location"])
+
+
+@needs_pandoc
+def test_resumable_zip_upload_converts(client):
+    upload_id = client.post("/uploads").get_json()["id"]
+    send_pieces(client, upload_id, "vault.zip", zip_of_dir(TEMPLATE), piece=4096)
+    resp = client.post("/convert", data={"formats": ["epub"], "upload_id": upload_id, "upload_kind": "zip"})
+    assert "Download EPUB" in wait_for(client, resp.headers["Location"])
+
+
+def test_resent_and_out_of_order_pieces(client):
+    upload_id = client.post("/uploads").get_json()["id"]
+    url, path = f"/uploads/{upload_id}", quote("Book/a.md")
+    piece = lambda off, data: client.post(url, data=data, headers={"X-Offset": str(off), "X-File-Path": path})
+    assert piece(0, b"hello ").get_json()["have"] == 6
+    assert piece(0, b"hello ").get_json()["have"] == 6    # sent twice after a dropped answer: harmless
+    gap = piece(20, b"x")                                  # a piece past what arrived says where to carry on
+    assert gap.status_code == 409 and gap.get_json()["have"] == 6
+    assert piece(6, b"world").get_json()["have"] == 11
+    vault = client.application.extensions["uploads"].root / upload_id / "Book" / "a.md"
+    assert vault.read_bytes() == b"hello world"
+
+
+@pytest.mark.parametrize("name", ["../evil.md", "/tmp/evil.md", "My Book/../../evil.md", "C:/evil.md", ""])
+def test_resumable_upload_rejects_unsafe_paths(client, name):
+    upload_id = client.post("/uploads").get_json()["id"]
+    resp = client.post(f"/uploads/{upload_id}", data=b"x", headers={"X-Offset": "0", "X-File-Path": quote(name)})
+    assert resp.status_code == 400
+
+
+def test_resumable_upload_caps_and_unknown_ids(tmp_path):
+    from webapp.uploads import UploadStore
+    store = UploadStore(tmp_path / "up", max_bytes=10, max_files=2)
+    uid = store.start()
+    store.put(uid, "B/a.md", 0, b"12345")
+    with pytest.raises(UploadError, match="larger than"):
+        store.put(uid, "B/b.md", 0, b"123456")
+    store.put(uid, "B/b.md", 0, b"1")
+    with pytest.raises(UploadError, match="more than 2 files"):
+        store.put(uid, "B/c.md", 0, b"1")
+
+    client = create_app(tmp_path / "data").test_client()
+    for bad in ("nope", "0" * 32):
+        assert client.post(f"/uploads/{bad}", data=b"x", headers={"X-Offset": "0", "X-File-Path": "a.md"}).status_code == 404
+    resp = client.post("/convert", data={"formats": ["epub"], "upload_id": "0" * 32, "upload_kind": "folder"})
+    assert resp.status_code == 400 and "expired" in resp.get_data(as_text=True)
+
+
+def test_upload_page_uses_resumable_script(client):
+    page = client.get("/convert").get_data(as_text=True)
+    assert "upload.js" in page
