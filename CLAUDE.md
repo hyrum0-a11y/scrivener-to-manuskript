@@ -6,16 +6,20 @@ ODT is a local-only script. The conversions run as free web tools at https://aut
 runs on Rum's Akamai Linode (74.207.227.123, the same box as links.hyrumjones.com). The Obsidian plugin route was
 rejected; stick with the web tools.
 
-## Where we left off (2026-10-04)
+## Where we left off (2027-01-01)
 - Live on the site: Obsidian → EPUB / PDF / Word, Scrivener → Obsidian, EPUB → Obsidian, starter vault download,
-  converter status badge + `/status` page. Everything on `main` is deployed.
+  converter status badge + `/status` page, installable app (PWA), resumable uploads.
 - Next: Rum converts their own vaults' Reading Orders to the new `center:`/`left:`/`right:` labels and tests them.
-  **Don't edit Rum's vaults** (SilentSub1/2 in ~/Dev, Sky's the Limit and the Saldari vaults in Dropbox); Rum does it.
+  Sky's the Limit is done; Silent Subversion 1 and 2 and the two Saldari vaults are still to do.
+  **Don't edit Rum's vaults** (all five are in Dropbox; `~/Dev/SilentSub1_OLD` and `SilentSub2_OLD` are stale copies,
+  never use them); Rum does it.
   `obsidian-book check <vault>` lists the exact labelled lines to write. Their chapter titles are mixed case
   (`## One`), which used to be force-capitalised; titles now print as typed, so Rum may want capitals.
+- If a conversion comes out as an old version of a book, check that Dropbox is linked and synced on Rum's computer
+  before looking for a converter bug.
 - After that: remove the temporary `reading_order_is_legacy()` fallback in `epub.py` (and its tests/warning).
-- Open items: SilentSub2 has no cover (required now); the Saldari vaults link to a missing note
-  `[[01-01-02 Korvalm energy - pass1]]`; the Word output hasn't been checked in real Microsoft Word, only
+- Open items: Silent Subversion 2 has no cover (required now), so it won't convert; both Saldari vaults' Reading Orders
+  link to several missing notes (the check lists them); the Word output hasn't been checked in real Microsoft Word, only
   LibreOffice; fonts aren't embedded in the .docx; POV sign images aren't in the Word version.
 - `NEXT_STEPS.md` (gitignored) is Rum's own checklist.
 
