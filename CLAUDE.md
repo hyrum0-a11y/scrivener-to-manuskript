@@ -31,6 +31,8 @@ rejected; stick with the web tools.
 - `webapp/`: Flask app: home page, `/convert` (epub, pdf, docx), `/import/epub` and `/import/scrivener`, job queue,
   `/starter-vault.zip`, header status badge (`status.js` polls `/queue`) and `/status` (24-hour chart; `jobs.py` keeps
   that history in memory, no titles, lost on restart). Import jobs use the format name `vault`; see `runner.py`.
+  With JavaScript, uploads are resumable (`uploads.py`, `static/upload.js`): files go in 256 KB pieces to
+  `/uploads/<id>`, dropped pieces are retried, then the form posts `upload_id` instead of files.
 - The site is an installable app (PWA), like ChemE-Calc: `static/manifest.webmanifest`, `static/sw.js` (served from
   `/sw.js`; stores only the look and the `/offline` page, never books, job pages or downloads), `static/app.js`
   (Install button, link back to the last conversion via localStorage), header tabs in `base.html`. Network first, so

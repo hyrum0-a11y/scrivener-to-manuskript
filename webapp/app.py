@@ -17,11 +17,13 @@ import json
 import os
 import zipfile
 from pathlib import Path
+from urllib.parse import unquote
 
-from flask import Flask, abort, redirect, render_template, request, send_file, url_for
+from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, url_for
 
 from webapp.jobs import JobQueue, Limits, QueueFull, wait_label
 from webapp.safezip import UploadError, save_files
+from webapp.uploads import PieceOutOfOrder, UploadGone, UploadStore
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 VAULT_TEMPLATE = REPO_ROOT / "vault-template"
@@ -118,6 +120,8 @@ def create_app(data_dir=None, limits: Limits | None = None, workers=None) -> Fla
     jobs = JobQueue(data_dir, limits or Limits(),
                     workers=workers or int(os.environ.get("AUTHORTOOLS_WORKERS", "1")))
     app.extensions["jobs"] = jobs
+    uploads = UploadStore(data_dir / "uploads", max_bytes=max_mb * 2**20, max_files=MAX_FOLDER_FILES)
+    app.extensions["uploads"] = uploads
     starter_zip = {}
 
     def form(selected=None, error=None, status=200):
@@ -146,7 +150,14 @@ def create_app(data_dir=None, limits: Limits | None = None, workers=None) -> Fla
             return form(error="Tick at least one format to make.", status=400)
         folder = [f for f in request.files.getlist("files") if f.filename]
         upload = request.files.get("vault")
-        if folder:
+        upload_id = request.form.get("upload_id", "")
+        if upload_id:
+            if job_id := uploads.job_for(upload_id):
+                return redirect(url_for("job_page", job_id=job_id), code=303)
+            as_zip = request.form.get("upload_kind") == "zip"
+            def save(job_dir):
+                uploads.claim(upload_id, job_dir / ("upload.zip" if as_zip else "vault"), as_zip)
+        elif folder:
             def save(job_dir):
                 save_files(folder, job_dir / "vault", max_bytes=jobs.limits.max_unzipped_bytes,
                            max_files=MAX_FOLDER_FILES)
@@ -163,6 +174,8 @@ def create_app(data_dir=None, limits: Limits | None = None, workers=None) -> Fla
             return form(formats, str(e), 400)
         except QueueFull:
             return form(formats, "The converter is busy right now. Try again in a few minutes.", 503)
+        if upload_id:
+            uploads.finished(upload_id, job_id)
         return redirect(url_for("job_page", job_id=job_id), code=303)
 
     def import_page(source, error=None, status=200, title="", author=""):
@@ -179,6 +192,7 @@ def create_app(data_dir=None, limits: Limits | None = None, workers=None) -> Fla
         author = request.form.get("author", "").strip()[:MAX_FIELD]
         folder = [f for f in request.files.getlist("files") if f.filename]
         upload = request.files.get("book")
+        upload_id = request.form.get("upload_id", "") if source == "scrivener" else ""
         options = json.dumps({"source": source, "title": title, "author": author})
         page = lambda msg, code: import_page(source, msg, code, title, author)
         if source == "epub":
@@ -188,6 +202,13 @@ def create_app(data_dir=None, limits: Limits | None = None, workers=None) -> Fla
                 return page("That isn't an .epub file.", 400)
             def save(job_dir):
                 upload.save(job_dir / "upload.epub")
+                (job_dir / "options.json").write_text(options, encoding="utf-8")
+        elif upload_id:
+            if job_id := uploads.job_for(upload_id):
+                return redirect(url_for("job_page", job_id=job_id), code=303)
+            as_zip = request.form.get("upload_kind") == "zip"
+            def save(job_dir):
+                uploads.claim(upload_id, job_dir / ("upload.zip" if as_zip else "vault"), as_zip)
                 (job_dir / "options.json").write_text(options, encoding="utf-8")
         elif folder:
             def save(job_dir):
@@ -208,7 +229,34 @@ def create_app(data_dir=None, limits: Limits | None = None, workers=None) -> Fla
             return page(str(e), 400)
         except QueueFull:
             return page("The converter is busy right now. Try again in a few minutes.", 503)
+        if upload_id:
+            uploads.finished(upload_id, job_id)
         return redirect(url_for("job_page", job_id=job_id), code=303)
+
+    # Resumable uploads (see uploads.py): start one, then send pieces.
+    @app.post("/uploads")
+    def upload_start():
+        try:
+            return jsonify(id=uploads.start())
+        except UploadError as e:
+            return jsonify(error=str(e)), 503
+
+    @app.post("/uploads/<upload_id>")
+    def upload_piece(upload_id):
+        try:
+            offset = int(request.headers.get("X-Offset", ""))
+        except ValueError:
+            return jsonify(error="Missing X-Offset."), 400
+        path = unquote(request.headers.get("X-File-Path", ""))
+        try:
+            have = uploads.put(upload_id, path, offset, request.get_data(cache=False))
+        except UploadGone as e:
+            return jsonify(error=str(e)), 404
+        except PieceOutOfOrder as e:
+            return jsonify(error=str(e), have=e.have), 409
+        except UploadError as e:
+            return jsonify(error=str(e)), 400
+        return jsonify(have=have)
 
     @app.get("/jobs/<job_id>")
     def job_page(job_id):
